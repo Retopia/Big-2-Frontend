@@ -8,7 +8,7 @@ function NavLink({ to, children }) {
   return (
     <Link
       to={to}
-      className={`rounded px-3 py-2 text-sm font-medium transition ${
+      className={`rounded px-2 py-2 text-sm sm:px-3 font-medium transition ${
         active
           ? "bg-blue-600 text-white"
           : "text-gray-300 hover:bg-gray-800 hover:text-white"
@@ -28,14 +28,18 @@ export default function AppHeader() {
   return (
     <header className="border-b border-gray-800 bg-gray-900/95">
       <div className="container mx-auto flex flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3">
-        <div className="flex items-center justify-between gap-4">
-          <Link to="/" className="text-lg font-bold text-blue-400">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 sm:gap-x-4">
+          <Link to="/" className="whitespace-nowrap text-lg font-bold text-blue-400">
             Big 2 Live
           </Link>
           {!inRoom && (
-            <nav className="flex items-center gap-1">
+            <nav className="flex items-center sm:gap-1">
               <NavLink to="/play/multiplayer">Play</NavLink>
-              <NavLink to="/leaderboard">Leaderboard</NavLink>
+              <NavLink to="/daily">Daily</NavLink>
+              <NavLink to="/leaderboard">
+                <span className="sm:hidden">Ranks</span>
+                <span className="hidden sm:inline">Leaderboard</span>
+              </NavLink>
               <NavLink to="/rules">Rules</NavLink>
             </nav>
           )}

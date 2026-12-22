@@ -14,6 +14,8 @@ import Contact from './components/Contact';
 import AdminPanel from './components/AdminPanel';
 import Leaderboard from './components/Leaderboard';
 import Profile from './components/Profile';
+import DailyChallenge from './components/DailyChallenge';
+import RegionalRules from './components/RegionalRules';
 
 // Create router
 const router = createBrowserRouter([
@@ -41,6 +43,14 @@ const router = createBrowserRouter([
         path: '/rules',
         element: <GameRules />
       },
+      {
+        path: '/daily',
+        element: <DailyChallenge />
+      },
+      ...['/pusoy-dos', '/capsa-banting', '/cho-dai-di'].map((path) => ({
+        path,
+        element: <RegionalRules path={path} />
+      })),
       {
         path: '/leaderboard',
         element: <Leaderboard />

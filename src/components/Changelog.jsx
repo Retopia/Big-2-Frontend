@@ -3,6 +3,19 @@ import BackButton from "./BackButton";
 export default function Changelog() {
   const updates = [
     {
+      title: "Daily Challenge, Game Results & Saved Stats",
+      date: "December 22, 2026",
+      changes: [
+        "Added a daily challenge: one deal a day, the same cards for everyone, with standings and streaks",
+        "Games now end on a results screen with final standings, rating changes and a Play again button",
+        "AI, casual and daily games now count towards the stats on your profile",
+        "You can pick your cards while you wait for your turn, and a rejected play stays selected",
+        "Links to finished games now say so and offer a new game",
+        "Added guides to Pusoy Dos, Capsa Banting and Cho Dai Di",
+        "Fixed LLM opponents falling back to the standard AI when they corrected themselves mid-answer",
+      ],
+    },
+    {
       title: "Accounts, Ranked ELO, Leaderboards & Profiles",
       date: "June 24, 2026",
       changes: [

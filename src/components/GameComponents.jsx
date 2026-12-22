@@ -287,8 +287,9 @@ function Table({ lastPlayedHand, currentTurn, lastPlayedBy, turnTimer }) {
 }
 
 // Now update the GameDisplay component to use all these pieces
-function GameDisplay({ gameState, socket, turnTimer }) {
-  const [selectedCards, setSelectedCards] = useState([]);
+function GameDisplay({ gameState, socket, turnTimer, moveErrors }) {
+  const [picked, setPicked] = useState([]);
+  const [submitted, setSubmitted] = useState(false);
   const [sortBySuit, setSortBySuit] = useState(false);
   const username = localStorage.getItem("username");
   const roomName = normalizeNameInput(localStorage.getItem("roomName") || "");
@@ -299,18 +300,26 @@ function GameDisplay({ gameState, socket, turnTimer }) {
       : getCardValue(a) - getCardValue(b)
   );
 
+  // Only cards still in hand count as selected. An accepted play clears itself when the
+  // new hand arrives; a rejected one stays selected so it can be corrected.
+  const selectedCards = picked.filter((card) =>
+    sortedHand.some((c) => c.suit === card.suit && c.value === card.value)
+  );
+
+  useEffect(() => setSubmitted(false), [gameState, moveErrors]);
+
   // Function to handle card selection
   const handleCardSelect = (card) => {
     if (
       selectedCards.some((c) => c.suit === card.suit && c.value === card.value)
     ) {
-      setSelectedCards(
+      setPicked(
         selectedCards.filter(
           (c) => !(c.suit === card.suit && c.value === card.value)
         )
       );
     } else {
-      setSelectedCards([...selectedCards, card]);
+      setPicked([...selectedCards, card]);
     }
   };
 
@@ -320,7 +329,7 @@ function GameDisplay({ gameState, socket, turnTimer }) {
       roomName,
       cards: selectedCards,
     });
-    setSelectedCards([]);
+    setSubmitted(true);
   };
 
   // Function to pass turn
@@ -329,6 +338,7 @@ function GameDisplay({ gameState, socket, turnTimer }) {
       roomName,
       cards: [], // Empty array means pass
     });
+    setSubmitted(true);
   };
 
   // Determine if it's the current player's turn
@@ -336,7 +346,8 @@ function GameDisplay({ gameState, socket, turnTimer }) {
 
   // Can only pass if it's not the first play (there are cards on the table)
   const canPass =
-    isMyTurn && gameState.lastPlayedHand && gameState.lastPlayedHand.length > 0;
+    isMyTurn && !submitted && gameState.lastPlayedHand && gameState.lastPlayedHand.length > 0;
+  const canPlay = isMyTurn && !submitted && selectedCards.length > 0;
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -415,14 +426,22 @@ function GameDisplay({ gameState, socket, turnTimer }) {
               return (
                 <div
                   key={index}
-                  onClick={() => isMyTurn && handleCardSelect(card)}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
+                  aria-label={`${card.value} ${card.suit}`}
+                  onClick={() => handleCardSelect(card)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    handleCardSelect(card);
+                  }}
                   className={`transform transition-transform duration-200 cursor-pointer m-1 
                     ${
                       isSelected
                         ? "-translate-y-4 shadow-2xl ring-yellow-400"
                         : "hover:-translate-y-2"
-                    }
-                    ${!isMyTurn ? "opacity-70 cursor-not-allowed" : ""}`}
+                    }`}
                 >
                   <Card
                     suit={card.suit}
@@ -436,14 +455,20 @@ function GameDisplay({ gameState, socket, turnTimer }) {
           </div>
         </div>
 
+        {!isMyTurn && (
+          <p className="mt-3 text-center text-sm text-gray-400">
+            Pick your cards now and play them when it&apos;s your turn.
+          </p>
+        )}
+
         {/* Game controls */}
         <div className="mt-4 flex justify-center space-x-4 mb-4">
           <button
             onClick={playCards}
-            disabled={!isMyTurn || selectedCards.length === 0}
+            disabled={!canPlay}
             className={`px-6 py-2 rounded-lg font-medium transition duration-200 
               ${
-                !isMyTurn || selectedCards.length === 0
+                !canPlay
                   ? "bg-gray-600 text-gray-400 cursor-not-allowed"
                   : "bg-green-600 hover:bg-green-700 text-white"
               }`}

@@ -58,6 +58,30 @@ function RatingSparkline({ points }) {
   );
 }
 
+const MODES = { ranked: "Ranked", casual: "Casual", ai: "vs AI", daily: "Daily" };
+
+function OtherGames({ stats }) {
+  const modes = ["daily", "ai", "casual"].filter((mode) => stats.modes[mode]);
+  if (modes.length === 0 && stats.bestStreak === 0) return null;
+
+  return (
+    <div className="rounded bg-gray-800 p-6 shadow-lg">
+      <h2 className="mb-4 text-lg font-semibold text-blue-300">All games</h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label="Win streak" value={stats.currentStreak} accent="text-yellow-300" />
+        <StatCard label="Best streak" value={stats.bestStreak} />
+        {modes.map((mode) => (
+          <StatCard
+            key={mode}
+            label={`${MODES[mode]} wins`}
+            value={`${stats.modes[mode].wins}/${stats.modes[mode].played}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function formatDate(value) {
   if (!value) return "—";
   const date = new Date(value);
@@ -168,17 +192,19 @@ export default function Profile() {
             </div>
           </div>
 
+          {data.stats && <OtherGames stats={data.stats} />}
+
           {ratingPoints.length >= 2 && (
             <RatingSparkline points={ratingPoints} />
           )}
 
           <div className="overflow-hidden rounded bg-gray-800 shadow-lg">
             <h2 className="border-b border-gray-700 px-6 py-4 text-lg font-semibold text-blue-300">
-              Recent ranked matches
+              Recent games
             </h2>
             {matches.length === 0 ? (
               <div className="p-8 text-center text-gray-400">
-                No ranked matches yet.
+                No games yet.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -186,7 +212,7 @@ export default function Profile() {
                   <thead className="bg-gray-900 text-xs uppercase tracking-wide text-gray-400">
                     <tr>
                       <th className="px-4 py-3">Date</th>
-                      <th className="px-4 py-3">Room</th>
+                      <th className="px-4 py-3">Type</th>
                       <th className="px-4 py-3 text-center">Players</th>
                       <th className="px-4 py-3 text-center">Result</th>
                       <th className="px-4 py-3 text-right">Change</th>
@@ -200,7 +226,7 @@ export default function Profile() {
                           {formatDate(match.playedAt)}
                         </td>
                         <td className="px-4 py-3 text-gray-300">
-                          {match.roomName}
+                          {MODES[match.mode] || (match.rated ? "Ranked" : "Casual")}
                         </td>
                         <td className="px-4 py-3 text-center text-gray-300">
                           {match.playerCount}

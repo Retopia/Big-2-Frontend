@@ -1,34 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useOutletContext } from "react-router";
 import { GameDisplay } from "./GameComponents";
+import GameResult from "./GameResult";
+import RoomEnded from "./RoomEnded";
 import { useAuth } from "../context/useAuth";
+import { copyTextToClipboard } from "../utils/clipboard";
 import {
   decodeRoomNameFromPath,
   encodeRoomNameForPath,
 } from "../utils/nameValidation";
-
-async function copyTextToClipboard(text) {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.top = "-9999px";
-  textarea.style.left = "-9999px";
-  document.body.appendChild(textarea);
-  textarea.select();
-
-  try {
-    const copied = document.execCommand("copy");
-    if (!copied) throw new Error("Copy command failed.");
-  } finally {
-    document.body.removeChild(textarea);
-  }
-}
 
 function AddAIModal({ isOpen, onClose, onConfirm }) {
   const [selectedDifficulty, setSelectedDifficulty] = useState("standard");
@@ -109,8 +89,6 @@ function AddAIModal({ isOpen, onClose, onConfirm }) {
 
 function PreStartDisplay({ players, playerDetails, isCreator, onGameStart, onRoomLeave, onAddAI, onRemovePlayer, onCopyInvite }) {
   const [showAIModal, setShowAIModal] = useState(false);
-  
-  console.log("is creator:", isCreator);
   
   const handleAddAI = (difficulty) => {
     onAddAI(difficulty);
@@ -272,6 +250,14 @@ function GameRoom() {
     removePlayer,
     gameState,
     turnTimer,
+    moveErrors,
+    gameResult,
+    roomMissing,
+    daily,
+    playAgain,
+    closeResult,
+    joinRoom,
+    startAIGame,
     socket,
     addToast
   } = useOutletContext();
@@ -316,6 +302,18 @@ function GameRoom() {
     user,
   ]);
 
+  if (roomMissing?.roomName === roomName) {
+    const { username } = lobbyControlsData;
+    return (
+      <RoomEnded
+        roomName={roomName}
+        interrupted={roomMissing.interrupted}
+        onOpenRoom={() => joinRoom({ roomName, username })}
+        onPlayAI={() => startAIGame({ username })}
+      />
+    );
+  }
+
   return (
     <div className="w-full">
       <header className="text-center mb-6">
@@ -325,7 +323,25 @@ function GameRoom() {
       </header>
 
       {gameStarted ? (
-        <GameDisplay gameState={gameState} turnTimer={turnTimer} socket={socket} />
+        <GameDisplay
+          gameState={gameState}
+          turnTimer={turnTimer}
+          moveErrors={moveErrors}
+          socket={socket}
+        />
+      ) : gameResult ? (
+        <GameResult
+          result={gameResult}
+          username={lobbyControlsData.username}
+          players={players}
+          isCreator={isCreator}
+          daily={daily}
+          onPlayAgain={playAgain}
+          onLobby={closeResult}
+          onLeave={leaveRoom}
+          socket={socket}
+          addToast={addToast}
+        />
       ) : (
         <PreStartDisplay
           players={players}
