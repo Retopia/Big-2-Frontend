@@ -6,7 +6,7 @@ import { PLAYER_NAME_MAX_LENGTH } from "../utils/nameValidation";
 const AISetup = () => {
   const { lobbyControlsData, setLobbyControlsData, startAIGame } = useOutletContext();
   const [aiSettings, setAiSettings] = useState({
-    aiCount: 1,
+    aiCount: 3,
     difficulty: "standard"
   });
 

@@ -4,7 +4,10 @@ import { ToastContainer } from "./components/ToastContainer";
 import { useToast } from "./hooks/useToast";
 import { JsonLd } from "./components/JsonLd";
 import AppHeader from "./components/AppHeader";
+import { useSeo } from "./hooks/useSeo";
 import { useSocket } from "./hooks/useSocket";
+import { track } from "./utils/analytics";
+import { recordLocalResult } from "./utils/localStats";
 import { useAuth } from "./context/useAuth";
 import { setGuestSessionId } from "./utils/sessionIdentity";
 import {
@@ -26,7 +29,6 @@ function App() {
   const navigate = useNavigate();
   const socket = useSocket();
   const { refreshUser, token: authToken, user } = useAuth();
-  console.log("🏗️ App component mounting/rendering");
   const [players, setPlayers] = useState([]);
   const [playerDetails, setPlayerDetails] = useState([]);
   const [rooms, setRooms] = useState([]);
@@ -41,6 +43,11 @@ function App() {
   });
   const [aiDifficulty, setAiDifficulty] = useState("standard");
   const [turnTimer, setTurnTimer] = useState(null);
+  const [gameResult, setGameResult] = useState(null); // how the last game ended
+  const [roomMissing, setRoomMissing] = useState(null); // { roomName, interrupted }
+  const [daily, setDaily] = useState(null);
+  const [moveErrors, setMoveErrors] = useState(0);
+  const joinedRoomRef = useRef(null); // room the server last confirmed we are in
   const [gameState, setGameState] = useState({
     hand: [],
     lastPlayedHand: [],
@@ -63,26 +70,15 @@ function App() {
     }
   }, [location]);
 
-  useEffect(() => {
-    const titlesByPath = {
-      "/": "Play Big 2 Card Game Online | Big 2 Live",
-      "/play/multiplayer": "Play Big 2 with Friends Online | Big 2 Live",
-      "/play/ai": "Play Big 2 vs AI Opponents | Big 2 Live",
-      "/rules": "How to Play Big 2 — Rules & Strategy | Big 2 Live",
-      "/leaderboard": "Big 2 Ranked ELO Leaderboard | Big 2 Live",
-      "/changelog": "Changelog | Big 2 Live",
-      "/contact": "Contact | Big 2 Live",
-    };
-
-    if (inRoom) {
-      document.title = `Playing in ${lobbyControlsData.roomName} | Big 2 Live`;
-    } else if (location.pathname.startsWith("/profile/")) {
-      document.title = "Player Profile | Big 2 Live";
-    } else {
-      document.title =
-        titlesByPath[location.pathname] || "Play Big 2 Card Game Online | Big 2 Live";
-    }
-  }, [inRoom, lobbyControlsData.roomName, location.pathname]);
+  const inRoomPath = location.pathname.startsWith("/room/");
+  useSeo(
+    location.pathname,
+    inRoomPath
+      ? `Playing in ${getRoomNameFromPath(location.pathname)} | Big 2 Live`
+      : location.pathname.startsWith("/profile/")
+        ? "Player Profile | Big 2 Live"
+        : undefined
+  );
 
   useEffect(() => {
     const handleConnect = () => {
@@ -119,10 +115,22 @@ function App() {
       if (data.guestSessionId) {
         setGuestSessionId(data.guestSessionId);
       }
+      // We were in a room and the server no longer knows it (it restarted, or our seat
+      // expired). Say so, rather than leaving a frozen table on screen.
+      const roomInUrl = getRoomNameFromPath(window.location.pathname);
+      if (data.roomName === null && roomInUrl && joinedRoomRef.current === roomInUrl) {
+        joinedRoomRef.current = null;
+        setRoomMissing({ roomName: roomInUrl, interrupted: true });
+        setPlayers([]);
+        setGameStarted(false);
+        setGameResult(null);
+        setTurnTimer(null);
+      }
     });
 
     socket.on("roomUpdate", (data) => {
-      console.log("Room Update", data);
+      joinedRoomRef.current = getRoomNameFromPath(window.location.pathname) || null;
+      setRoomMissing(null);
       setPlayers(data.players);
       setPlayerDetails(data.playerDetails || []);
       setCreatorID(data.creatorID);
@@ -130,6 +138,10 @@ function App() {
 
     socket.on("forceLeave", (data) => {
       addToast(data?.message || "You have been removed from the room.", "error");
+      joinedRoomRef.current = null;
+      setPlayers([]);
+      setGameResult(null);
+      setGameStarted(false);
       setInRoom(false);
       setTurnTimer(null);
       navigate("/");
@@ -153,14 +165,20 @@ function App() {
     socket.on("roomList", (data) => setRooms(data.rooms || []));
 
     socket.on("gameStarted", () => {
+      setGameResult(null);
       setGameStarted(true);
     });
 
     socket.on("gameError", (error) => {
+      setMoveErrors((count) => count + 1);
       addToast(error.message, "error");
     });
 
     socket.on("joinError", (error) => {
+      if (error.code === "ROOM_NOT_FOUND") {
+        setRoomMissing({ roomName: error.roomName, interrupted: false });
+        return;
+      }
       addToast(error.message, "error");
       setInRoom(false);
       setTurnTimer(null);
@@ -188,11 +206,31 @@ function App() {
     socket.on("turnTimerCleared", () => setTurnTimer(null));
 
     socket.on("gameEnded", (result) => {
-      addToast(`Game over! Winner: ${result.winner}`, "success", 5000);
       setGameStarted(false);
       setTurnTimer(null);
+      if (!result.standings) {
+        // An older server only sends the winner.
+        addToast(`Game over! Winner: ${result.winner}`, "success", 5000);
+        return;
+      }
+      const won = result.winner === localStorage.getItem("username");
+      setGameResult({ ...result, localStats: authToken ? null : recordLocalResult(won) });
+      track("Game finished", { mode: result.mode, result: won ? "won" : "lost" });
       if (authToken) refreshUser();
     });
+
+    socket.on("dailyOverview", setDaily);
+
+    socket.on("dailyStarted", ({ roomName, counted }) => {
+      joinedRoomRef.current = null;
+      setLobbyControlsData((prev) => ({ ...prev, roomName }));
+      setInRoom(true);
+      localStorage.setItem("roomName", roomName);
+      navigate(`/room/${encodeRoomNameForPath(roomName)}`);
+      track("Game started", { mode: counted ? "daily" : "daily practice" });
+    });
+
+    socket.on("dailyError", (error) => addToast(error.message, "error"));
 
     socket.on("announcement", (data) => {
       if (!data?.message) return;
@@ -221,6 +259,9 @@ function App() {
       socket.off("turnTimer");
       socket.off("turnTimerCleared");
       socket.off("gameEnded");
+      socket.off("dailyOverview");
+      socket.off("dailyStarted");
+      socket.off("dailyError");
       socket.off("announcement");
     };
   }, [addToast, authToken, navigate, refreshUser, socket, user]);
@@ -261,6 +302,8 @@ function App() {
       ranked: Boolean(formData.ranked),
     });
     setInRoom(true);
+    setRoomMissing(null);
+    setGameResult(null);
     // Optimistically set creatorID so UI instantly treats this client as owner
     setCreatorID(participantId || socket.id);
 
@@ -305,10 +348,15 @@ function App() {
     socket.emit("joinRoom", {
       roomName: normalizedRoomName,
       playerName: username,
+      mustExist: true, // a dead link should say so, not open an empty room
     });
   }
 
   function leaveRoom() {
+    joinedRoomRef.current = null;
+    setPlayers([]);
+    setGameResult(null);
+    setGameStarted(false);
     setInRoom(false);
     socket.emit("leaveRoom");
     navigate("/");
@@ -316,6 +364,16 @@ function App() {
 
   function startGame() {
     socket.emit("startGame", { roomName: lobbyControlsData.roomName });
+    track("Game started", { mode: "room" });
+  }
+
+  function playAgain() {
+    socket.emit("startGame", { roomName: lobbyControlsData.roomName });
+    track("Play again", { mode: gameResult?.mode });
+  }
+
+  function startDaily() {
+    socket.emit("startDaily", { playerName: lobbyControlsData.username });
   }
 
   function addAI(difficulty = aiDifficulty) {
@@ -346,6 +404,8 @@ function App() {
 
     setLobbyControlsData({ username, roomName });
     setInRoom(true);
+    setRoomMissing(null);
+    setGameResult(null);
     setCreatorID(participantId || socket.id); // immediate ownership flag
 
     localStorage.setItem("roomName", roomName);
@@ -357,6 +417,7 @@ function App() {
       aiCount,
       difficulty,
     });
+    track("Game started", { mode: "ai", opponents: aiCount, difficulty });
 
     // Navigate to the room
     navigate(`/room/${encodeRoomNameForPath(roomName)}`);
@@ -374,6 +435,13 @@ function App() {
     lobbyControlsData,
     gameState,
     turnTimer,
+    moveErrors,
+    gameResult,
+    roomMissing,
+    daily,
+    playAgain,
+    closeResult: () => setGameResult(null),
+    startDaily,
     participantId,
     // Compare against participantId once assigned, but fall back to socket.id during the
     // brief window before `sessionAssigned` arrives so the creator never loses host
@@ -391,8 +459,6 @@ function App() {
     startAIGame,
     addToast,
   };
-
-  console.log("participant id, creatorid, isCreator:", participantId, creatorID, participantId === creatorID);
 
   return (
     <>
@@ -435,7 +501,7 @@ function App() {
           <footer className="bg-gray-800 py-4 text-center text-gray-400 mt-auto">
             {/* Mobile: Stack vertically, Desktop: Horizontal */}
             <div className="flex flex-col space-y-2 md:flex-row md:space-y-0 md:justify-center md:items-center text-sm md:text-base">
-              <span>&copy; 2025 Big 2 Live</span>
+              <span>&copy; 2026 Big 2 Live</span>
               <span className="hidden md:inline mx-2">|</span>
               <a href="https://prestontang.dev" className="hover:text-blue-400 transition">
                 Created By Retopia

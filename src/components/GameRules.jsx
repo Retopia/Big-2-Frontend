@@ -1,5 +1,6 @@
 import { useState } from "react";
 import BackButton from "./BackButton";
+import { RegionalLinks } from "./RegionalRules";
 
 const GameRules = () => {
   const [activeSection, setActiveSection] = useState('basic');
@@ -19,9 +20,9 @@ const GameRules = () => {
             <div className="absolute left-0 top-0">
               <BackButton to="/" label="Back" />
             </div>
-            <h2 className="text-2xl font-semibold text-blue-400 pb-2 text-center absolute inset-0 flex items-center justify-center pointer-events-none">
+            <h1 className="text-2xl font-semibold text-blue-400 pb-2 text-center absolute inset-0 flex items-center justify-center pointer-events-none">
               How to Play Big 2
-            </h2>
+            </h1>
           </div>
         </div>
 
@@ -68,8 +69,7 @@ const GameRules = () => {
           </button>
         </div>
 
-        {activeSection === 'basic' && (
-          <div>
+        <div className={activeSection === 'basic' ? '' : 'hidden'}>
             <p className="mb-4">Big 2 (also known as Deuces, Pusoy Dos, or Chinese Poker) is a popular card game where the objective is to be the first to get rid of all your cards.</p>
 
             <h3 className="text-lg font-medium text-blue-300 mb-2">Basic Rules</h3>
@@ -93,11 +93,9 @@ const GameRules = () => {
                 <li>Try to be the first to play all your cards!</li>
               </ol>
             </div>
-          </div>
-        )}
+        </div>
 
-        {activeSection === 'combinations' && (
-          <div>
+        <div className={activeSection === 'combinations' ? '' : 'hidden'}>
             <p className="mb-4">Big 2 allows various card combinations, each with specific ranking rules:</p>
 
             <div className="grid md:grid-cols-2 gap-4">
@@ -149,11 +147,9 @@ const GameRules = () => {
                 <p className="text-sm text-gray-400 mt-2">Example: 4♥5♥6♥7♥8♥ beats 3♠4♠5♠6♠7♠</p>
               </div>
             </div>
-          </div>
-        )}
+        </div>
 
-        {activeSection === 'strategy' && (
-          <div>
+        <div className={activeSection === 'strategy' ? '' : 'hidden'}>
             <p className="mb-4">Improve your Big 2 game with these proven strategies:</p>
 
             <div className="space-y-4">
@@ -177,11 +173,9 @@ const GameRules = () => {
                   <p className="text-gray-300">Sometimes it&apos;s better to break up a weak flush or straight to retain control with singles or pairs.</p>
               </div>
             </div>
-          </div>
-        )}
+        </div>
 
-        {activeSection === 'faq' && (
-          <div>
+        <div className={activeSection === 'faq' ? '' : 'hidden'}>
             <p className="mb-4">Common questions about Big 2:</p>
 
             <div className="space-y-4">
@@ -205,8 +199,12 @@ const GameRules = () => {
                 <p className="text-gray-300">Cards are ranked from lowest to highest as follows: 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A, 2. This differs from many other card games where Ace is the highest card.</p>
               </div>
             </div>
-          </div>
-        )}
+        </div>
+
+        <div className="mt-8 border-t border-gray-700 pt-5 text-gray-300">
+          <p className="mb-3">These are the rules used on Big 2 Live. See how the game is played elsewhere:</p>
+          <RegionalLinks />
+        </div>
       </div>
     </div>
   );
