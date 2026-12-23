@@ -3,6 +3,15 @@ import BackButton from "./BackButton";
 export default function Changelog() {
   const updates = [
     {
+      title: "Resume the Daily Challenge",
+      date: "December 23, 2026",
+      changes: [
+        "Leaving a daily challenge by accident no longer costs you the attempt: resume it from the Daily page before your turn timer runs out",
+        "Fixed refreshing the page mid-game showing the lobby instead of your cards",
+        "Fixed the site not responding after you were removed from a game for being away",
+      ],
+    },
+    {
       title: "Daily Challenge, Game Results & Saved Stats",
       date: "December 22, 2026",
       changes: [

@@ -41,14 +41,20 @@ export default function DailyChallenge() {
             ready ? "bg-green-600 text-white hover:bg-green-700" : "cursor-not-allowed bg-gray-600 text-gray-400"
           }`}
         >
-          {daily?.played ? "Replay for practice" : "Play today's deal"}
+          {daily?.inProgress
+            ? "Resume today's game"
+            : daily?.played
+              ? "Replay for practice"
+              : "Play today's deal"}
         </button>
         <p className="mt-3 text-center text-sm text-gray-400">
           {daily && !daily.available
             ? "The daily challenge is unavailable right now."
-            : daily?.played
-              ? `You have used today's attempt. Next deal in ${formatCountdown(daily.resetsInMs)}.`
-              : "Only your first attempt counts, and leaving uses it up."}
+            : daily?.inProgress
+              ? "Your game is still running. Get back before your turn timer runs out."
+              : daily?.played
+                ? `You have used today's attempt. Next deal in ${formatCountdown(daily.resetsInMs)}.`
+                : "Only your first attempt counts. If you leave, it ends when your turn timer runs out."}
         </p>
       </section>
 
