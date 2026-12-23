@@ -47,6 +47,7 @@ function App() {
   const [roomMissing, setRoomMissing] = useState(null); // { roomName, interrupted }
   const [daily, setDaily] = useState(null);
   const [moveErrors, setMoveErrors] = useState(0);
+  const mayReconnectRef = useRef(false); // the server will hang up but wants us back
   const joinedRoomRef = useRef(null); // room the server last confirmed we are in
   const [gameState, setGameState] = useState({
     hand: [],
@@ -67,6 +68,11 @@ function App() {
     if (isInRoom) {
       const roomName = getRoomNameFromPath(location.pathname);
       setLobbyControlsData((prev) => ({ ...prev, roomName }));
+    } else {
+      // Don't offer a solo game's generated name as the room to play with friends in.
+      setLobbyControlsData((prev) =>
+        /^(Daily|AI-Game)-/.test(prev.roomName) ? { ...prev, roomName: "" } : prev
+      );
     }
   }, [location]);
 
@@ -100,8 +106,13 @@ function App() {
       handleConnect();
     }
 
-    socket.on("disconnect", () => {
-      console.log("disconnected");
+    socket.on("disconnect", (reason) => {
+      // The server hangs up on players whose turn clock ran out, and socket.io does
+      // not retry after that, so every button would be dead until a refresh. Only
+      // retry when told to: it also hangs up on a tab replaced by a newer one, and
+      // two tabs retrying would keep kicking each other out.
+      if (reason === "io server disconnect" && mayReconnectRef.current) socket.safeConnect();
+      mayReconnectRef.current = false;
     });
 
     socket.on("assignUsername", (data) => {
@@ -137,6 +148,7 @@ function App() {
     });
 
     socket.on("forceLeave", (data) => {
+      mayReconnectRef.current = data?.reconnect === true;
       addToast(data?.message || "You have been removed from the room.", "error");
       joinedRoomRef.current = null;
       setPlayers([]);
@@ -144,7 +156,8 @@ function App() {
       setGameStarted(false);
       setInRoom(false);
       setTurnTimer(null);
-      navigate("/");
+      // They may already be reading another page; only a room page has to close.
+      if (window.location.pathname.startsWith("/room/")) navigate("/");
     });
 
     // A game ended early because someone left/timed out. Stay in the room but drop
@@ -221,13 +234,13 @@ function App() {
 
     socket.on("dailyOverview", setDaily);
 
-    socket.on("dailyStarted", ({ roomName, counted }) => {
+    socket.on("dailyStarted", ({ roomName, counted, resumed }) => {
       joinedRoomRef.current = null;
       setLobbyControlsData((prev) => ({ ...prev, roomName }));
       setInRoom(true);
       localStorage.setItem("roomName", roomName);
       navigate(`/room/${encodeRoomNameForPath(roomName)}`);
-      track("Game started", { mode: counted ? "daily" : "daily practice" });
+      if (!resumed) track("Game started", { mode: counted ? "daily" : "daily practice" });
     });
 
     socket.on("dailyError", (error) => addToast(error.message, "error"));
@@ -303,7 +316,10 @@ function App() {
     });
     setInRoom(true);
     setRoomMissing(null);
+    // Forget the table of a game we wandered away from; the server says if one is running.
     setGameResult(null);
+    setGameStarted(false);
+    setPlayers([]);
     // Optimistically set creatorID so UI instantly treats this client as owner
     setCreatorID(participantId || socket.id);
 
